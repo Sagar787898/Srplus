@@ -1,0 +1,912 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SR Prime</title>
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#000000">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:100%;height:100%;overflow:hidden;background:#000;color:#fff;font-family:Arial,Helvetica,sans-serif}
+body{font-size:16px;font-size:clamp(11px,1.6vw,28px)}
+button,input{font:inherit;color:#fff}
+button{cursor:pointer;border:0;background:#333a48;border-radius:.4em;padding:.5em .9em}
+button:focus,input:focus{outline:3px solid #4d8dff}
+.hide{display:none!important}
+#video{position:fixed;top:0;left:0;width:100%;height:100%;background:#000;object-fit:fill}
+#video.fit{object-fit:contain}
+#splash{position:fixed;top:0;left:0;right:0;bottom:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#000}
+#splash svg{width:7em;height:7em}
+#splash b{font-size:2.6em;margin:.4em 0;letter-spacing:.05em}
+.spin{width:2.2em;height:2.2em;border-radius:50%;border:.25em solid rgba(255,255,255,.25);border-top-color:#fff;animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+#buffer{position:fixed;top:50%;left:50%;margin:-1.6em 0 0 -1.6em;width:3.2em;height:3.2em;z-index:5;pointer-events:none}
+#buffer .spin{width:100%;height:100%;border-color:rgba(77,141,255,.25);border-top-color:#4d8dff;filter:drop-shadow(0 0 3px #000)}
+#mark{position:fixed;bottom:.5em;right:3%;z-index:25;display:flex;align-items:center;font-weight:bold;font-size:1.2em;opacity:.55;pointer-events:none;text-shadow:0 0 4px #000}
+#mark svg{width:1.8em;height:1.8em;margin-right:.35em}
+
+/* Banner */
+#banner{position:fixed;left:0;right:0;bottom:0;padding:3em 4% 3.4em;background:linear-gradient(transparent,rgba(0,0,0,.95) 35%);display:flex;z-index:10}
+#thumb{width:11em;height:7em;border-radius:.8em;background:#1c2233;display:flex;align-items:center;justify-content:center;overflow:hidden;flex:none;margin-right:1.2em;font-size:1em}
+#thumb img{max-width:90%;max-height:90%}
+.binfo{flex:1;min-width:0}
+.bhead{display:flex;justify-content:space-between;margin-bottom:.5em;font-weight:bold}
+.prog{display:flex;justify-content:space-between;padding:.55em 1em;border-radius:2em;white-space:nowrap}
+.prog span:first-child{overflow:hidden;text-overflow:ellipsis;margin-right:1em}
+.prog.now{background:#1668f5}
+#remain{font-size:.85em;margin-top:.4em;color:#ccd}
+#tools{display:flex;flex-wrap:wrap;justify-content:flex-end;margin-top:.5em}
+#tools button{margin:.2em 0 0 .4em;font-size:.85em}
+
+/* Side menu */
+#menu,#list{position:fixed;top:0;bottom:0;left:0;background:linear-gradient(90deg,rgba(0,0,0,.96) 75%,rgba(0,0,0,.7));padding:1em;overflow-y:auto;z-index:15}
+#menu{width:17em;min-width:220px}
+#list{width:26em;min-width:280px;max-width:100%}
+.title{font-size:1.3em;font-weight:bold;margin-bottom:.6em}
+.item{display:flex;align-items:center;padding:.6em 1em;border-radius:2em;cursor:pointer;white-space:nowrap;overflow:hidden}
+.item.sel{background:#1668f5}
+.item .num{width:3em;flex:none;color:#aab}
+.item .nm{overflow:hidden;text-overflow:ellipsis}
+#search{width:100%;padding:.6em 1em;border-radius:2em;border:1px solid #444;background:#111;margin-bottom:.6em}
+
+/* EPG grid */
+#guide{position:fixed;left:0;right:0;bottom:0;height:65%;min-height:260px;background:linear-gradient(transparent,rgba(0,0,0,.94) 18%);padding:2em 3% 3.4em;z-index:12;display:flex;flex-direction:column;justify-content:flex-end}
+.ghead{display:flex;justify-content:space-between;font-weight:bold;margin-bottom:.4em}
+.grow{display:flex;height:2.5em;margin-bottom:3px}
+.gname{width:22%;flex:none;display:flex;align-items:center;overflow:hidden;white-space:nowrap;cursor:pointer}
+.gline{flex:1;position:relative;overflow:hidden}
+.cell{position:absolute;top:0;bottom:0;background:#4a4d55;border:1px solid #111;border-radius:.3em;padding:0 .5em;line-height:2.4em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+.cell.sel{background:#1668f5}
+.tick{position:absolute;white-space:nowrap}
+.keys{display:flex;justify-content:center;flex-wrap:wrap;margin-top:.5em}
+.keys button{background:none;margin:0 .4em;font-size:.9em}
+.dot{display:inline-block;width:1em;height:.6em;margin-right:.4em}
+
+.ic{width:1.1em;height:1.1em;flex:none;vertical-align:-.2em;margin:0 .25em;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+.ic.fill{fill:currentColor}
+#toast{position:fixed;top:4%;right:3%;max-width:80%;background:rgba(20,25,40,.95);padding:.8em 1.2em;border-radius:.6em;z-index:40;cursor:pointer}
+#numbox{position:fixed;top:4%;left:3%;font-size:2.5em;font-weight:bold;z-index:20;text-shadow:0 0 6px #000}
+@media (max-width:600px){#thumb{display:none}.gname{width:30%}}
+</style>
+</head>
+<body>
+<video id="video" autoplay playsinline></video>
+<div id="splash"><svg viewBox="0 0 64 64" aria-hidden="true"><rect x="2" y="2" width="60" height="60" rx="14" fill="#1668f5"/><text x="32" y="43" text-anchor="middle" font-family="Arial,sans-serif" font-size="30" font-weight="bold" fill="#fff">SR</text></svg><b>SR Prime</b><div class="spin"></div></div>
+<div id="buffer" class="hide"><div class="spin"></div></div>
+<div id="mark" class="hide"><svg viewBox="0 0 64 64" aria-hidden="true"><rect x="2" y="2" width="60" height="60" rx="14" fill="#1668f5"/><text x="32" y="43" text-anchor="middle" font-family="Arial,sans-serif" font-size="30" font-weight="bold" fill="#fff">SR</text></svg>SR Prime</div>
+
+<div id="banner" class="hide">
+  <div id="thumb"></div>
+  <div class="binfo">
+    <div class="bhead"><span id="chTitle"></span><span id="clock"></span></div>
+    <div class="prog now"><span id="nowT"></span><span id="nowTime"></span></div>
+    <div class="prog"><span id="nextT"></span><span id="nextTime"></span></div>
+    <div id="remain"></div>
+    <div id="tools">
+      <button data-act="prev">CH −</button>
+      <button data-act="next">CH +</button>
+      <button data-act="voldown">VOL −</button>
+      <button data-act="volup">VOL +</button>
+      <button data-act="ratio">Screen Size</button>
+      <button data-act="list">Channels</button>
+      <button data-act="menu">Menu</button>
+      <button data-act="guide">TV Guide</button>
+      <button data-act="fav" aria-label="Favourite"></button>
+      <button data-act="full" aria-label="Full screen"></button>
+    </div>
+  </div>
+</div>
+
+<div id="menu" class="hide"></div>
+<div id="list" class="hide">
+  <div class="title" id="listTitle"></div>
+  <input id="search" class="hide" placeholder="Channel search karein...">
+  <div id="listItems"></div>
+</div>
+<div id="guide" class="hide"></div>
+<div id="numbox" class="hide"></div>
+<div id="toast" class="hide"></div>
+
+<script>
+(function () {
+  "use strict";
+  var $ = function (id) { return document.getElementById(id); };
+  var video = $("video");
+  var PLAYLIST = "https://iptv-org.github.io/iptv/countries/in.m3u";
+  var HOUR = 3600000, SLOT = 1800000, SPAN = 5 * SLOT, ROWS = 5, MAX_LIST = 200;
+
+  var channels = [], view = [], viewName = "All", current = null;
+  var epg = {};                       // channel key -> programmes
+  var shakaPlayer = null, tsPlayer = null, stopping = Promise.resolve(), playToken = 0;
+  function loadScript(src) {
+    return new Promise(function (done) {
+      var tag = document.createElement("script");
+      tag.onload = tag.onerror = done;
+      tag.src = src;
+      document.head.appendChild(tag);
+      setTimeout(done, 15000);
+    });
+  }
+  var shakaReady = loadScript("https://cdn.jsdelivr.net/npm/shaka-player@4/dist/shaka-player.compiled.js").then(function () {
+    if (window.shaka) shaka.polyfill.installAll();
+  });
+  var mpegtsReady = loadScript("https://cdn.jsdelivr.net/npm/mpegts.js@1/dist/mpegts.js");
+  var screen = "list";                // tv, menu, list, guide
+  var sel = 0, listData = [];
+  var g = { row: 0, time: 0, start: 0 };
+  var bannerTimer, toastTimer, numTimer, numText = "", toastAction = null;
+
+  function store(key, value) {
+    try {
+      if (value === undefined) return JSON.parse(localStorage.getItem("mltv_" + key));
+      localStorage.setItem("mltv_" + key, JSON.stringify(value));
+    } catch (e) {}
+    return null;
+  }
+  var favs = store("favs") || [];
+  var recent = store("recent") || [];
+  var reminders = store("reminders") || [];
+
+  /* ---------- SVG icons ---------- */
+  var ICONS = {
+    heart: "M12 21 3.5 12.6a5.2 5.2 0 0 1 7.4-7.4l1.1 1.1 1.1-1.1a5.2 5.2 0 0 1 7.4 7.4z",
+    full: "M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5",
+    left: "M15 5l-7 7 7 7", right: "M9 5l7 7-7 7", up: "M5 15l7-7 7 7", down: "M5 9l7 7 7-7",
+    close: "M6 6l12 12M18 6 6 18",
+    clock: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3 2",
+    play: "M8 5l11 7-11 7z",
+    all: "M12 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM7 7a7 7 0 0 0 0 10M17 7a7 7 0 0 1 0 10",
+    search: "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM16 16l5 5",
+    hd: "M3 5h18v14H3zM7 9v6M11 9v6M7 12h4M14 9v6h1a3 3 0 0 0 0-6z",
+    folder: "M3 6h6l2 3h10v10H3z"
+  };
+  var MENU_ICONS = { "All": "all", "Search": "search", "Recently Viewed": "clock", "My Favourites": "heart", "My Reminders": "clock", "HD Channels": "hd" };
+  function icon(name) {
+    var NS = "http://www.w3.org/2000/svg";
+    var svg = document.createElementNS(NS, "svg"), path = document.createElementNS(NS, "path");
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("class", "ic" + (name === "heart" || name === "play" ? " fill" : ""));
+    svg.setAttribute("aria-hidden", "true");
+    path.setAttribute("d", ICONS[name]);
+    svg.appendChild(path);
+    return svg;
+  }
+
+  /* ---------- helpers ---------- */
+  function el(tag, cls, text) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text !== undefined) n.textContent = text;
+    return n;
+  }
+  function show(id, on) { $(id).classList.toggle("hide", !on); }
+  function fmt(t) { return new Date(t).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: true }).toUpperCase(); }
+  function fmtDay(t) { return new Date(t).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" }); }
+  function norm(s) { return String(s || "").toLowerCase().replace(/[^a-z0-9ऀ-ॿ]/g, ""); }
+  function toast(msg, action, ms) {
+    clearTimeout(toastTimer);
+    $("toast").textContent = msg;
+    toastAction = action || null;
+    show("toast", true);
+    toastTimer = setTimeout(hideToast, ms || 4000);
+  }
+  function hideToast() { show("toast", false); toastAction = null; }
+
+  /* ---------- playlist ---------- */
+  function parseM3U(text) {
+    var out = [], info = null, epgLinks = [];
+    text.replace(/^﻿/, "").split(/\r?\n/).forEach(function (line) {
+      line = line.trim();
+      if (!line) return;
+      if (line.indexOf("#EXTM3U") === 0) {
+        var m = line.match(/(?:url-tvg|x-tvg-url)="([^"]+)"/i);
+        if (m) epgLinks = m[1].split(",").map(function (u) { return u.trim(); }).filter(Boolean).slice(0, 3);
+      } else if (line.indexOf("#EXTINF") === 0) {
+        var attrs = {}, re = /([\w-]+)="([^"]*)"/g, a;
+        while ((a = re.exec(line))) attrs[a[1].toLowerCase()] = a[2];
+        var bare = line.replace(/"[^"]*"/g, '""');
+        var comma = bare.indexOf(",");
+        var name = comma >= 0 ? bare.slice(comma + 1).replace(/""/g, "").trim() : "";
+        if (comma >= 0) {
+          var m2 = line.match(/^(?:[^",]|"[^"]*")*,(.*)$/);
+          if (m2) name = m2[1].trim();
+        }
+        info = { name: name || attrs["tvg-name"] || "Channel", logo: attrs["tvg-logo"] || "", group: attrs["group-title"] || "Other", id: attrs["tvg-id"] || "", tvgName: attrs["tvg-name"] || "" };
+      } else if (line.indexOf("#EXTGRP:") === 0) {
+        if (info) info.group = line.slice(8).trim();
+      } else if (line.charAt(0) !== "#" && info) {
+        info.url = line.split("|")[0];
+        out.push(info);
+        info = null;
+      }
+    });
+    out.forEach(function (c, i) { c.num = i + 1; });
+    return { list: out, epg: epgLinks };
+  }
+
+  async function getText(url) {
+    var abort = new AbortController();
+    setTimeout(function () { abort.abort(); }, 20000);
+    var res = await fetch(url, { signal: abort.signal });
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    if (/\.gz($|\?)/i.test(url) && window.DecompressionStream) {
+      var buf = await res.arrayBuffer();
+      var head = new Uint8Array(buf, 0, 2);
+      if (head[0] === 31 && head[1] === 139) {
+        var stream = new Blob([buf]).stream().pipeThrough(new DecompressionStream("gzip"));
+        return new Response(stream).text();
+      }
+      return new TextDecoder().decode(buf);
+    }
+    return res.text();
+  }
+
+  var opened = Date.now();
+  function hideSplash() {
+    setTimeout(function () {
+      show("splash", false);
+      if (screen === "tv") showBanner();
+    }, Math.max(0, 1000 - (Date.now() - opened)));
+  }
+  setTimeout(function () { show("splash", false); }, 5000);
+  $("splash").onclick = function () { show("splash", false); };
+  function startWith(parsed) {
+    channels = parsed.list;
+    setView("All");
+    var last = store("last");
+    closeAll();
+    play(channels.filter(function (c) { return c.url === last; })[0] || channels[0]);
+    hideSplash();
+    loadEPG(parsed.epg);
+  }
+  function listMessage(text, retry) {
+    $("listTitle").textContent = "Channels";
+    var box = $("listItems");
+    box.textContent = "";
+    box.appendChild(el("p", "", text));
+    if (retry) {
+      var b = el("button", "", "Dobara Koshish Karein");
+      b.onclick = loadPlaylist;
+      box.appendChild(b);
+      b.focus();
+    }
+    show("list", true);
+    if (retry) hideSplash();
+  }
+  // The saved copy is shown at once; a fresh copy replaces it for the next view
+  async function loadPlaylist() {
+    var saved = store("playlist");
+    if (saved && !channels.length) {
+      try { startWith(parseM3U(saved)); } catch (e) { channels = []; }
+    }
+    if (!channels.length) listMessage("Channels aa rahe hain...");
+    try {
+      var text = await getText(PLAYLIST);
+      var parsed = parseM3U(text);
+      if (!parsed.list.length) throw new Error("koi channel nahi mila");
+      store("playlist", text);
+      if (!channels.length) startWith(parsed);
+    } catch (e) {
+      if (!channels.length) listMessage("Channels load nahi hue. Is file ko Chrome mein kholiye aur internet check karein.", true);
+    }
+  }
+
+  /* ---------- EPG ---------- */
+  function xmlTime(s) {
+    var m = String(s).match(/^(\d{4})(\d\d)(\d\d)(\d\d)(\d\d)(\d\d)?\s*([+-]\d{4})?/);
+    if (!m) return 0;
+    var t = Date.UTC(+m[1], m[2] - 1, +m[3], +m[4], +m[5], +(m[6] || 0));
+    if (m[7]) {
+      var off = (+m[7].slice(1, 3) * 60 + +m[7].slice(3)) * 60000;
+      t -= m[7].charAt(0) === "+" ? off : -off;
+    }
+    return t;
+  }
+
+  async function loadEPG(urls) {
+    var matched = {};
+    for (var i = 0; i < urls.length; i++) {
+      try { readEPG(await getText(urls[i]), matched); }
+      catch (e) { console.warn("EPG load nahi hui", urls[i], e); }
+    }
+    var count = Object.keys(matched).length;
+    if (urls.length) toast(count ? "TV Guide: " + count + " channels ki jaankari mili" : "TV Guide ki jaankari nahi mil payi");
+    updateBanner();
+    if (screen === "guide") drawGuide();
+  }
+  function readEPG(text, matched) {
+    var doc = new DOMParser().parseFromString(text, "text/xml");
+    var names = {}, byId = {};
+    Array.prototype.forEach.call(doc.getElementsByTagName("channel"), function (c) {
+      Array.prototype.forEach.call(c.getElementsByTagName("display-name"), function (d) {
+        names[norm(d.textContent)] = c.getAttribute("id");
+      });
+    });
+    var from = Date.now() - 3 * HOUR, to = Date.now() + 48 * HOUR;
+    Array.prototype.forEach.call(doc.getElementsByTagName("programme"), function (p) {
+      var s = xmlTime(p.getAttribute("start")), e = xmlTime(p.getAttribute("stop"));
+      if (!(e > from && s < to)) return;
+      var t = p.getElementsByTagName("title")[0];
+      var id = p.getAttribute("channel");
+      (byId[id] = byId[id] || []).push({ s: s, e: e, t: t ? t.textContent : "Programme" });
+    });
+    channels.forEach(function (c) {
+      if (matched[c.url]) return;
+      var id = byId[c.id] ? c.id : names[norm(c.name.replace(/\(.*?\)|\[.*?\]/g, ""))];
+      if (byId[id]) {
+        epg[c.url] = byId[id].sort(function (a, b) { return a.s - b.s; });
+        matched[c.url] = true;
+      }
+    });
+  }
+
+  // Programmes of a channel for a time range; gaps are filled with "No information"
+  function programmes(ch, from, to) {
+    var out = [], t = from;
+    (epg[ch.url] || []).forEach(function (p) {
+      if (p.e <= t || p.s >= to) return;
+      if (p.s > t) out.push({ s: t, e: p.s, t: "No information", empty: true });
+      out.push(p);
+      t = p.e;
+    });
+    if (t < to) out.push({ s: t, e: to, t: "No information", empty: true });
+    return out;
+  }
+  function nowNext(ch) {
+    var now = Date.now(), list = epg[ch.url] || [], cur = null, next = null;
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].s <= now && list[i].e > now) cur = list[i];
+      else if (list[i].s > now) { next = list[i]; break; }
+    }
+    return { cur: cur, next: next };
+  }
+
+  /* ---------- player ---------- */
+  function stopStream() {
+    var old = shakaPlayer;
+    shakaPlayer = null;
+    if (tsPlayer) { tsPlayer.destroy(); tsPlayer = null; }
+    // Wait for the old player to let go of the video before the next one starts
+    stopping = stopping.then(function () {
+      return old ? old.destroy() : null;
+    }).then(function () {
+      video.removeAttribute("src");
+      video.load();
+    }).catch(function () {});
+    return stopping;
+  }
+  async function startStream(url, token) {
+    await stopStream();
+    if (token !== playToken) return;
+    var path = url.split("?")[0].toLowerCase();
+    var isTs = /\.ts$/.test(path), isFile = /\.(mp4|webm|mkv|mp3|aac)$/.test(path);
+    await (isTs ? mpegtsReady : shakaReady);
+    if (token !== playToken) return;
+    if (isTs && window.mpegts && mpegts.isSupported()) {
+      tsPlayer = mpegts.createPlayer({ type: "mpegts", isLive: true, url: url });
+      tsPlayer.attachMediaElement(video);
+      tsPlayer.on(mpegts.Events.ERROR, failed);
+      tsPlayer.load();
+      startVideo();
+    } else if (!isFile && window.shaka && shaka.Player.isBrowserSupported()) {
+      var player = shakaPlayer = new shaka.Player();
+      player.addEventListener("error", function (e) {
+        if (token === playToken && e.detail.severity === 2) failed();
+      });
+      try {
+        await player.attach(video);
+        await player.load(url);
+        if (token === playToken) startVideo();
+      } catch (e) {
+        // Errors from a channel that was already left are ignored
+        if (token === playToken) failed();
+      }
+    } else {
+      video.src = url;
+      startVideo();
+    }
+  }
+  // The spinner shows only while the picture is really not moving
+  var lastTime = -1, lastMove = Date.now(), starting = false;
+  video.addEventListener("loadstart", function () { starting = true; });
+  setInterval(function () {
+    var now = Date.now();
+    if (video.currentTime !== lastTime) { lastTime = video.currentTime; lastMove = now; }
+    var moving = !video.paused && video.readyState >= 3 && now - lastMove < 1500;
+    if (moving) { starting = false; show("mark", true); }
+    show("buffer", !moving && (starting || (!video.paused && now - lastMove > 1500)));
+  }, 300);
+  function startVideo() {
+    var p = video.play();
+    if (p && p.catch) p.catch(function (err) {
+      if (err.name !== "NotAllowedError") return;
+      video.muted = true;
+      video.play().catch(function () {});
+      toast("Awaaz ke liye yahan tap karein", function () { video.muted = false; }, 10000);
+    });
+  }
+  function failed() {
+    starting = false; toast("Yeh channel nahi chal raha. Doosra channel try karein."); }
+
+  function play(ch) {
+    if (!ch) return;
+    current = ch;
+    stopStream();
+    if (/(youtube\.com|youtu\.be|twitch\.tv|dailymotion\.com\/video)/i.test(ch.url)) {
+      playToken++;
+      show("mark", false);
+      stopStream();
+      store("last", ch.url);
+      showBanner();
+      toast("Yeh channel YouTube / website par chalta hai. Kholne ke liye yahan tap karein ya OK dabayein", function () { window.open(ch.url, "_blank", "noopener"); }, 10000);
+      return;
+    }
+    hideToast();
+    show("mark", false);
+    starting = true;
+    lastMove = Date.now();
+    var url = ch.url;
+    startStream(url, ++playToken);
+    store("last", url);
+    recent = [url].concat(recent.filter(function (u) { return u !== url; })).slice(0, 20);
+    store("recent", recent);
+    showBanner();
+  }
+  video.addEventListener("error", function () { if (!shakaPlayer && !tsPlayer && video.getAttribute("src")) failed(); });
+
+  function zap(step) {
+    var list = view.length ? view : channels;
+    var i = list.indexOf(current);
+    play(list[i < 0 ? 0 : (i + step + list.length) % list.length]);
+  }
+
+  /* ---------- banner ---------- */
+  function updateBanner() {
+    if (!current) return;
+    var nn = nowNext(current), now = Date.now();
+    var title = $("chTitle");
+    title.textContent = "";
+    title.appendChild(icon("left"));
+    title.appendChild(document.createTextNode(current.num + "  " + current.name));
+    title.appendChild(icon("right"));
+    if (favs.indexOf(current.url) >= 0) title.appendChild(icon("heart"));
+    $("clock").textContent = fmtDay(now) + " " + fmt(now);
+    $("nowT").textContent = nn.cur ? nn.cur.t : "No information";
+    $("nowTime").textContent = nn.cur ? fmt(nn.cur.s) + " - " + fmt(nn.cur.e) : "";
+    $("nextT").textContent = nn.next ? nn.next.t : "No information";
+    $("nextTime").textContent = nn.next ? fmt(nn.next.s) + " - " + fmt(nn.next.e) : "";
+    var left = nn.cur ? Math.ceil((nn.cur.e - now) / 1000) : 0;
+    $("remain").textContent = (left ? (left < 60 ? left + " sec" : Math.ceil(left / 60) + " min") + " remaining • " : "") + "Currently Playing";
+    var thumb = $("thumb");
+    if (thumb.getAttribute("data-url") !== current.url) {
+      thumb.setAttribute("data-url", current.url);
+      thumb.textContent = "";
+      if (current.logo) {
+        var img = el("img");
+        img.alt = "";
+        img.onerror = function () { thumb.textContent = "TV"; };
+        img.src = current.logo;
+        thumb.appendChild(img);
+      } else thumb.textContent = "TV";
+    }
+  }
+  function showBanner() {
+    if (screen !== "tv") return;
+    updateBanner();
+    show("banner", true);
+    clearTimeout(bannerTimer);
+    bannerTimer = setTimeout(function () { show("banner", false); }, 6000);
+  }
+
+  /* ---------- screens ---------- */
+  function closeAll() {
+    ["menu", "list", "guide", "banner"].forEach(function (id) { show(id, false); });
+    if (document.activeElement) document.activeElement.blur();
+    screen = "tv";
+  }
+  function categories() {
+    var base = ["All", "Search", "Recently Viewed", "My Favourites", "My Reminders", "HD Channels"];
+    var seen = {}, groups = [];
+    channels.forEach(function (c) { c.group.split(";").forEach(function (n) { if (!seen[n]) { seen[n] = 1; groups.push(n); } }); });
+    groups.sort();
+    return base.map(function (n) { return { name: n }; })
+      .concat(groups.map(function (n) { return { name: n, group: true }; }));
+  }
+  function filterBy(name, isGroup) {
+    if (isGroup) return channels.filter(function (c) { return c.group.split(";").indexOf(name) >= 0; });
+    if (name === "Recently Viewed") return recent.map(function (u) { return channels.filter(function (c) { return c.url === u; })[0]; }).filter(Boolean);
+    if (name === "My Favourites") return channels.filter(function (c) { return favs.indexOf(c.url) >= 0; });
+    if (name === "HD Channels") return channels.filter(function (c) { return /\b(f?hd|4k|uhd|1080p?|720p?)\b/i.test(c.name); });
+    return channels.slice();
+  }
+  function setView(name, isGroup) {
+    viewName = name;
+    view = filterBy(name, isGroup);
+  }
+
+  function setBackTitle(node, text) {
+    node.textContent = "";
+    node.appendChild(icon("left"));
+    node.appendChild(document.createTextNode(text));
+  }
+  function paintSel(box) {
+    Array.prototype.forEach.call(box.querySelectorAll(".item"), function (n, i) {
+      n.classList.toggle("sel", i === sel);
+      if (i === sel) n.scrollIntoView({ block: "nearest" });
+    });
+  }
+  function addItem(box, num, text, onClick) {
+    var d = el("div", "item");
+    if (num !== null) d.appendChild(el("span", "num", num));
+    d.appendChild(el("span", "nm", text));
+    d.onclick = onClick;
+    box.appendChild(d);
+  }
+
+  function openMenu() {
+    closeAll();
+    screen = "menu";
+    var box = $("menu");
+    box.textContent = "";
+    box.appendChild(el("div", "title", "TV Guide"));
+    listData = categories();
+    listData.forEach(function (c, i) {
+      addItem(box, null, c.name, function () { sel = i; chooseCategory(); });
+      box.lastChild.insertBefore(icon(c.group ? "folder" : MENU_ICONS[c.name]), box.lastChild.firstChild);
+    });
+    sel = 0;
+    show("menu", true);
+    paintSel(box);
+  }
+  function chooseCategory() {
+    var c = listData[sel];
+    if (c.name === "My Reminders") return openReminders();
+    if (c.name === "Search") { setView("All"); return openList(true); }
+    var found = filterBy(c.name, c.group);
+    if (!found.length) return toast("Is category mein abhi koi channel nahi hai");
+    setView(c.name, c.group);
+    openList(false);
+  }
+
+  function openList(searching) {
+    closeAll();
+    screen = "list";
+    setBackTitle($("listTitle"), searching ? "Search" : viewName);
+    show("search", searching);
+    $("search").value = "";
+    show("list", true);
+    drawList(view);
+    if (searching) $("search").focus();
+  }
+  // Long lists are shown in a window around the selection to stay fast on TVs
+  var listOffset = 0, listSource = [];
+  function drawList(source) {
+    listSource = source;
+    var i = Math.max(0, source.indexOf(current));
+    renderWindow(i);
+  }
+  function renderWindow(index) {
+    var box = $("listItems");
+    box.textContent = "";
+    listOffset = Math.floor(index / MAX_LIST) * MAX_LIST;
+    listData = listSource.slice(listOffset, listOffset + MAX_LIST);
+    listData.forEach(function (c) {
+      addItem(box, c.num, c.name, function () { chooseChannel(c); });
+      if (favs.indexOf(c.url) >= 0) box.lastChild.appendChild(icon("heart"));
+    });
+    if (!listData.length) box.appendChild(el("p", "", "Koi channel nahi mila"));
+    if (listSource.length > MAX_LIST) box.appendChild(el("p", "", (listOffset + 1) + "-" + (listOffset + listData.length) + " / " + listSource.length + " (upar / neeche se aage)"));
+    sel = index - listOffset;
+    paintSel(box);
+  }
+  function moveList(step) {
+    if (!listSource.length) return;
+    var n = (listOffset + sel + step + listSource.length) % listSource.length;
+    if (n >= listOffset && n < listOffset + listData.length) { sel = n - listOffset; paintSel($("listItems")); }
+    else renderWindow(n);
+  }
+  function chooseChannel(c) {
+    closeAll();
+    play(c);
+  }
+  $("search").addEventListener("input", function () {
+    var q = this.value.toLowerCase();
+    listSource = channels.filter(function (c) { return c.name.toLowerCase().indexOf(q) >= 0 || String(c.num) === q; });
+    view = listSource;
+    renderWindow(0);
+  });
+
+  /* ---------- reminders & favourites ---------- */
+  function toggleFav(ch) {
+    if (!ch) return;
+    var i = favs.indexOf(ch.url);
+    if (i >= 0) favs.splice(i, 1); else favs.push(ch.url);
+    store("favs", favs);
+    toast(ch.name + (i >= 0 ? " favourite se hataya" : " favourite mein joda"));
+  }
+  function findReminder(url, s) {
+    for (var i = 0; i < reminders.length; i++) if (reminders[i].url === url && reminders[i].s === s) return i;
+    return -1;
+  }
+  function openReminders() {
+    closeAll();
+    screen = "list";
+    setBackTitle($("listTitle"), "My Reminders (OK = hatayein)");
+    show("search", false);
+    show("list", true);
+    var box = $("listItems");
+    box.textContent = "";
+    listSource = reminders.slice();
+    listData = listSource;
+    listOffset = 0;
+    sel = 0;
+    reminders.forEach(function (r) {
+      addItem(box, null, fmtDay(r.s) + " " + fmt(r.s) + " • " + r.t + " (" + r.name + ")", function () { removeReminder(r); });
+    });
+    if (!reminders.length) box.appendChild(el("p", "", "Koi reminder set nahi hai"));
+    paintSel(box);
+  }
+  function removeReminder(r) {
+    var i = findReminder(r.url, r.s);
+    if (i >= 0) reminders.splice(i, 1);
+    store("reminders", reminders);
+    openReminders();
+  }
+  function checkReminders() {
+    var now = Date.now();
+    for (var i = reminders.length - 1; i >= 0; i--) {
+      var r = reminders[i];
+      if (r.s - now > 30000) continue;
+      reminders.splice(i, 1);
+      store("reminders", reminders);
+      if (now - r.s < 600000) remind(r);
+    }
+  }
+  function remind(r) {
+    toast(r.t + " shuru ho raha hai (" + r.name + "). Dekhne ke liye OK / tap karein", function () {
+      var ch = channels.filter(function (c) { return c.url === r.url; })[0];
+      if (ch) { closeAll(); play(ch); }
+    }, 20000);
+  }
+
+  /* ---------- EPG grid ---------- */
+  function openGuide() {
+    if (!view.length) setView("All");
+    closeAll();
+    screen = "guide";
+    g.row = Math.max(0, view.indexOf(current));
+    g.time = Date.now();
+    g.start = Math.floor(g.time / SLOT) * SLOT;
+    show("guide", true);
+    drawGuide();
+  }
+  function selectedProgramme() {
+    var list = programmes(view[g.row], g.start, g.start + SPAN);
+    for (var i = 0; i < list.length; i++) if (list[i].s <= g.time && list[i].e > g.time) return list[i];
+    return list[0];
+  }
+  function drawGuide() {
+    var box = $("guide"), end = g.start + SPAN, chosen = selectedProgramme();
+    box.textContent = "";
+    var head = el("div", "ghead");
+    var gtitle = el("span");
+    setBackTitle(gtitle, viewName);
+    head.appendChild(gtitle);
+    head.appendChild(el("span", "", fmtDay(Date.now()) + ", " + fmt(Date.now())));
+    box.appendChild(head);
+    var times = el("div", "grow");
+    times.appendChild(el("div", "gname", fmtDay(g.start)));
+    var line = el("div", "gline");
+    for (var i = 0; i < 5; i++) {
+      var tick = el("span", "tick", "| " + fmt(g.start + i * SLOT));
+      tick.style.left = (i * 20) + "%";
+      line.appendChild(tick);
+    }
+    times.appendChild(line);
+    box.appendChild(times);
+    var first = Math.max(0, Math.min(g.row - 2, view.length - ROWS));
+    view.slice(first, first + ROWS).forEach(function (ch, k) {
+      var r = first + k, row = el("div", "grow");
+      var name = el("div", "gname", ch.num + " " + ch.name);
+      if (ch === current) name.insertBefore(icon("play"), name.firstChild);
+      name.onclick = function () { chooseChannel(ch); };
+      row.appendChild(name);
+      var lane = el("div", "gline");
+      programmes(ch, g.start, end).forEach(function (p) {
+        var a = Math.max(p.s, g.start), b = Math.min(p.e, end);
+        var cell = el("div", "cell", p.t);
+        if (findReminder(ch.url, p.s) >= 0) cell.insertBefore(icon("clock"), cell.firstChild);
+        cell.style.left = ((a - g.start) / SPAN * 100) + "%";
+        cell.style.width = ((b - a) / SPAN * 100) + "%";
+        cell.title = p.t + " (" + fmt(p.s) + " - " + fmt(p.e) + ")";
+        if (r === g.row && chosen && p.s === chosen.s) cell.classList.add("sel");
+        cell.onclick = function () {
+          var again = cell.classList.contains("sel");
+          g.row = r;
+          g.time = Math.max(p.s, g.start);
+          if (again) guideOk(); else drawGuide();
+        };
+        lane.appendChild(cell);
+      });
+      row.appendChild(lane);
+      box.appendChild(row);
+    });
+    var keys = el("div", "keys");
+    [["#e53935", "Set Favourite (R)", "red"], ["#fdd835", "All Reminders (Y)", "yellow"], ["#26c6da", "Set Reminder (B)", "blue"], ["", "Pehle", "left", "left"], ["", "Aage", "right", "right"], ["", "", "up", "up"], ["", "", "down", "down"], ["", "Band", "back", "close"]].forEach(function (k) {
+      var b = el("button");
+      if (k[0]) { var dot = el("span", "dot"); dot.style.background = k[0]; b.appendChild(dot); }
+      if (k[3]) { b.appendChild(icon(k[3])); b.setAttribute("aria-label", k[1] || k[3]); }
+      b.appendChild(document.createTextNode(k[1]));
+      b.onclick = function (e) { e.stopPropagation(); handle(k[2]); };
+      keys.appendChild(b);
+    });
+    box.appendChild(keys);
+  }
+  function guideMove(dir) {
+    var p = selectedProgramme();
+    var t = dir > 0 ? p.e : p.s - 1;
+    var min = Math.floor(Date.now() / SLOT) * SLOT;
+    if (t < min) return;
+    if (t >= g.start + SPAN) g.start += SLOT * 2;
+    else if (t < g.start) g.start = Math.max(min, g.start - SLOT * 2);
+    g.time = Math.max(t, g.start);
+    drawGuide();
+  }
+  function guideOk() {
+    var p = selectedProgramme();
+    if (p.s > Date.now()) guideReminder();
+    else chooseChannel(view[g.row]);
+  }
+  function guideReminder() {
+    var p = selectedProgramme(), ch = view[g.row];
+    if (p.empty || p.s <= Date.now()) return toast("Reminder sirf aane wale programme par lagta hai");
+    var i = findReminder(ch.url, p.s);
+    if (i >= 0) reminders.splice(i, 1);
+    else reminders.push({ url: ch.url, name: ch.name, s: p.s, t: p.t });
+    store("reminders", reminders);
+    toast(i >= 0 ? "Reminder hataya" : "Reminder set: " + p.t);
+    drawGuide();
+  }
+
+  /* ---------- controls ---------- */
+  function typeNumber(d) {
+    clearTimeout(numTimer);
+    numText = (numText + d).slice(-4);
+    $("numbox").textContent = numText;
+    show("numbox", true);
+    numTimer = setTimeout(goNumber, 1500);
+  }
+  function goNumber() {
+    clearTimeout(numTimer);
+    var n = parseInt(numText, 10);
+    numText = "";
+    show("numbox", false);
+    var ch = channels.filter(function (c) { return c.num === n; })[0];
+    if (ch) { closeAll(); setView("All"); play(ch); }
+    else toast("Channel " + n + " nahi mila");
+  }
+  function fullscreen() {
+    var d = document.documentElement;
+    if (document.fullscreenElement) document.exitFullscreen();
+    else if (d.requestFullscreen) d.requestFullscreen();
+    else if (video.webkitEnterFullscreen) video.webkitEnterFullscreen();
+  }
+
+  var savedVolume = store("volume");
+  if (typeof savedVolume === "number") video.volume = savedVolume;
+  if (store("fit")) video.classList.add("fit");
+  function changeVolume(step) {
+    video.muted = false;
+    video.volume = Math.max(0, Math.min(1, Math.round((video.volume + step) * 10) / 10));
+    store("volume", video.volume);
+    toast("Volume " + Math.round(video.volume * 100) + "%", null, 1500);
+  }
+  function toggleMute() {
+    video.muted = !video.muted;
+    toast(video.muted ? "Awaaz band" : "Awaaz chalu", null, 1500);
+  }
+  // Browsers allow full screen only after a tap or a remote button press
+  var firstPress = true;
+  function goFullOnce(e) {
+    if (!firstPress) return;
+    firstPress = false;
+    video.muted = false;
+    var t = e.target;
+    if (e.keyCode === 70 || (t.getAttribute && t.getAttribute("data-act") === "full")) return;
+    if (!document.fullscreenElement) fullscreen();
+  }
+  document.addEventListener("click", goFullOnce, true);
+  document.addEventListener("keydown", goFullOnce, true);
+  document.addEventListener("fullscreenchange", function () {
+    if (document.fullscreenElement && screenLock && screenLock.lock) screenLock.lock("landscape").catch(function () {});
+  });
+  var screenLock = window.screen.orientation;
+
+  function handle(a) {
+    if (a === "volup") return changeVolume(0.1);
+    if (a === "voldown") return changeVolume(-0.1);
+    if (a === "mute") return toggleMute();
+    if (a === "ratio") { store("fit", video.classList.toggle("fit")); return; }
+    if (a === "ok" && toastAction) { var f = toastAction; hideToast(); f(); return; }
+    if (a === "chup") return zap(1);
+    if (a === "chdown") return zap(-1);
+    if (screen === "tv") {
+      if (a === "up") zap(1);
+      else if (a === "down") zap(-1);
+      else if (a === "left") openMenu();
+      else if (a === "right" || a === "guide") openGuide();
+      else if (a === "ok") { if (numText) goNumber(); else openList(false); }
+      else if (a === "red") { toggleFav(current); showBanner(); }
+      else if (a === "yellow") openReminders();
+      else if (a === "back") show("banner", false);
+      else if (a === "info") showBanner();
+    } else if (screen === "menu") {
+      if (a === "up" || a === "down") { sel = (sel + (a === "up" ? -1 : 1) + listData.length) % listData.length; paintSel($("menu")); }
+      else if (a === "ok" || a === "right") chooseCategory();
+      else if (a === "back" || a === "left") closeAll();
+    } else if (screen === "list") {
+      var isReminder = listSource.length && listSource[0].s !== undefined;
+      if (a === "up") moveList(-1);
+      else if (a === "down") moveList(1);
+      else if (a === "ok" && listData[sel]) { if (isReminder) removeReminder(listData[sel]); else chooseChannel(listData[sel]); }
+      else if (a === "red" && !isReminder && listData[sel]) { toggleFav(listData[sel]); renderWindow(listOffset + sel); }
+      else if (a === "back" || a === "left") openMenu();
+    } else if (screen === "guide") {
+      if (a === "up" || a === "down") { g.row = (g.row + (a === "up" ? -1 : 1) + view.length) % view.length; drawGuide(); }
+      else if (a === "left") guideMove(-1);
+      else if (a === "right") guideMove(1);
+      else if (a === "ok") guideOk();
+      else if (a === "red") { toggleFav(view[g.row]); drawGuide(); }
+      else if (a === "yellow") openReminders();
+      else if (a === "blue") guideReminder();
+      else if (a === "back" || a === "guide") closeAll();
+    }
+  }
+
+  // Keyboard + TV remote key codes
+  var KEYS = { 38: "up", 40: "down", 37: "left", 39: "right", 13: "ok", 27: "back", 8: "back", 461: "back", 10009: "back", 403: "red", 405: "yellow", 406: "blue", 82: "red", 89: "yellow", 66: "blue", 71: "guide", 73: "info", 458: "guide", 33: "chup", 34: "chdown", 427: "chup", 428: "chdown", 175: "volup", 174: "voldown", 173: "mute", 447: "volup", 448: "voldown", 449: "mute", 187: "volup", 107: "volup", 189: "voldown", 109: "voldown", 77: "mute" };
+  var KEY_NAMES = { AudioVolumeUp: "volup", AudioVolumeDown: "voldown", AudioVolumeMute: "mute", ChannelUp: "chup", ChannelDown: "chdown" };
+  document.addEventListener("keydown", function (e) {
+    var code = e.keyCode;
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    // While typing in search, only navigation keys are handled
+    if (e.target.id === "search" && [38, 40, 13, 27, 461, 10009].indexOf(code) < 0) return;
+    var digit = code >= 48 && code <= 57 ? code - 48 : (code >= 96 && code <= 105 ? code - 96 : -1);
+    if (digit >= 0) return typeNumber(digit);
+    if (code === 70) return fullscreen();
+    var action = KEY_NAMES[e.key] || KEYS[code];
+    if (action) { e.preventDefault(); handle(action); }
+  });
+
+  $("tools").querySelector('[data-act="fav"]').appendChild(icon("heart"));
+  $("tools").querySelector('[data-act="full"]').appendChild(icon("full"));
+  $("tools").addEventListener("click", function (e) {
+    var a = e.target.getAttribute("data-act");
+    if (!a) return;
+    e.target.blur();
+    if (a === "prev") zap(-1);
+    else if (a === "next") zap(1);
+    else if (a === "list") openList(false);
+    else if (a === "menu") openMenu();
+    else if (a === "guide") openGuide();
+    else if (a === "fav") { toggleFav(current); showBanner(); }
+    else if (a === "full") fullscreen();
+    else if (a === "voldown" || a === "volup" || a === "ratio") { handle(a); showBanner(); }
+  });
+  video.addEventListener("click", function () {
+    if (screen !== "tv") { closeAll(); return; }
+    if (video.muted) video.muted = false;
+    showBanner();
+  });
+  $("toast").onclick = function () { var f = toastAction; hideToast(); if (f) f(); };
+  setInterval(function () {
+    checkReminders();
+    if (!$("banner").classList.contains("hide")) updateBanner();
+  }, 1000);
+
+  loadPlaylist();
+})();
+</script>
+</body>
+</html>
